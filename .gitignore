@@ -1,0 +1,5 @@
+# Editor and OS leftovers
+.DS_Store
+Thumbs.db
+*.log
+.claude/

@@ -1,0 +1,334 @@
+<main class="shell">
+  <header class="masthead">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">♛</span>
+      <div>
+        <p class="eyebrow">3D chess · Spring Boot · Angular</p>
+        <h1>Royal Gambit</h1>
+        <p class="tagline">Play the computer, a friend, or watch two bots battle.</p>
+      </div>
+    </div>
+    <div class="segmented" role="group" aria-label="Game mode">
+      <button type="button" [class.active]="mode() === 'HUMAN_VS_AI'" (click)="newGame('HUMAN_VS_AI')">
+        vs Computer
+      </button>
+      <button type="button" [class.active]="mode() === 'HUMAN_VS_HUMAN'" (click)="newGame('HUMAN_VS_HUMAN')">
+        Two players
+      </button>
+      <button type="button" [class.active]="isBotGame()" (click)="startBotGame()">Bot vs Bot</button>
+    </div>
+
+    @if (!isBotGame()) {
+      <div class="level-bar">
+        @if (mode() === 'HUMAN_VS_AI') {
+          <div class="level-group" role="group" aria-label="Computer level">
+            <span class="level-title">Computer</span>
+            @for (level of aiLevels; track level.value) {
+              <button
+                type="button"
+                class="level"
+                [class.active]="aiDifficulty() === level.value"
+                [attr.aria-pressed]="aiDifficulty() === level.value"
+                (click)="setAiDifficulty(level.value)"
+              >
+                <span class="level-name">{{ level.label }}</span>
+                <span class="level-hint">{{ level.hint }}</span>
+              </button>
+            }
+          </div>
+        }
+        <div class="level-group" role="group" aria-label="Clock">
+          <span class="level-title">Clock</span>
+          @for (control of timeControls; track control.label) {
+            <button
+              type="button"
+              class="level"
+              [class.active]="timeControl().label === control.label"
+              [attr.aria-pressed]="timeControl().label === control.label"
+              (click)="setTimeControl(control)"
+            >
+              <span class="level-name">{{ control.label }}</span>
+              <span class="level-hint">{{ control.name }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    }
+
+    @if (botPanelOpen()) {
+      <section class="bot-panel" aria-label="Bot settings">
+        <div class="bot-side">
+          <span class="label">Bot 1 · White</span>
+          <label>Rating
+            <select [value]="whiteRating()" (change)="whiteRating.set(+$any($event.target).value)">
+              @for (r of ratings; track r) {
+                <option [value]="r" [selected]="r === whiteRating()">{{ r }}</option>
+              }
+            </select>
+          </label>
+          <label>Difficulty
+            <select [value]="whiteDifficulty()" (change)="whiteDifficulty.set($any($event.target).value)">
+              @for (d of difficulties; track d.value) {
+                <option [value]="d.value" [selected]="d.value === whiteDifficulty()">{{ d.label }}</option>
+              }
+            </select>
+          </label>
+        </div>
+        <div class="bot-side">
+          <span class="label">Bot 2 · Black</span>
+          <label>Rating
+            <select [value]="blackRating()" (change)="blackRating.set(+$any($event.target).value)">
+              @for (r of ratings; track r) {
+                <option [value]="r" [selected]="r === blackRating()">{{ r }}</option>
+              }
+            </select>
+          </label>
+          <label>Difficulty
+            <select [value]="blackDifficulty()" (change)="blackDifficulty.set($any($event.target).value)">
+              @for (d of difficulties; track d.value) {
+                <option [value]="d.value" [selected]="d.value === blackDifficulty()">{{ d.label }}</option>
+              }
+            </select>
+          </label>
+        </div>
+        <div class="bot-side">
+          <span class="label">Pace</span>
+          <div class="speed">
+            @for (s of speeds; track s.ms) {
+              <button type="button" [class.active]="botSpeed() === s.ms" (click)="changeSpeed(s.ms)">{{ s.label }}</button>
+            }
+          </div>
+        </div>
+        <div class="bot-actions">
+          <button type="button" class="primary" (click)="startBotGame()">
+            {{ isBotGame() ? 'Restart with these settings' : 'Start bot game' }}
+          </button>
+          @if (isBotGame()) {
+            <button type="button" (click)="togglePause()">{{ view()?.paused ? 'Resume' : 'Pause' }}</button>
+          }
+        </div>
+      </section>
+    }
+
+    <div class="finish-bar">
+      <div class="boards" aria-label="Piece finish" data-label="Pieces">
+        @for (set of pieceSets; track set.name) {
+          <button
+            type="button"
+            class="swatch"
+            [class.active]="pieceSet() === set.name"
+            (click)="setPieceSet(set.name)"
+          >
+            <span class="chip" [style.background]="set.name === 'marble' ? 'linear-gradient(90deg,#f2efe9 50%,#1c1e21 50%)' : 'linear-gradient(90deg,#f3ead6 50%,#211915 50%)'"></span>
+            {{ set.label }}
+          </button>
+        }
+      </div>
+      <div class="boards" aria-label="Board finish" data-label="Board">
+        @for (theme of boardThemes; track theme.name) {
+          <button
+            type="button"
+            class="swatch"
+            [class.active]="boardTheme() === theme.name"
+            [title]="theme.label"
+            (click)="setTheme(theme.name)"
+          >
+            <span class="chip" [style.background]="'linear-gradient(90deg,' + theme.light + ' 50%,' + theme.dark + ' 50%)'"></span>
+            {{ theme.label }}
+          </button>
+        }
+      </div>
+    </div>
+  </header>
+
+  <section class="layout">
+    <div class="stage-wrap">
+      <canvas #stage class="stage" aria-label="3D chess board"></canvas>
+      <div class="embers" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <p class="hint">Click a piece, then a green square. Drag to orbit, scroll to zoom.</p>
+    </div>
+
+    <aside class="panel" (pointermove)="spotlight($event)">
+      @if (clockLive()) {
+        <div class="card clocks" aria-label="Clocks">
+          <div class="clock" [class.running]="clockRunning() === 'BLACK'" [class.low]="blackLeft() < 10000">
+            <span class="clock-side">Black</span>
+            <span class="clock-time">{{ formatClock(blackLeft()) }}</span>
+          </div>
+          <div class="clock" [class.running]="clockRunning() === 'WHITE'" [class.low]="whiteLeft() < 10000">
+            <span class="clock-side">White</span>
+            <span class="clock-time">{{ formatClock(whiteLeft()) }}</span>
+          </div>
+        </div>
+      }
+
+      <div class="card status" [class.over]="gameOver()" [class.check]="view()?.status === 'CHECK'">
+        <span class="label">Status</span>
+        <strong>{{ statusText() }}</strong>
+        @if (thinking()) {
+          <p class="thinking" role="status">
+            Computer is thinking<span>.</span><span>.</span><span>.</span>
+          </p>
+        }
+        @if (error()) {
+          <p class="error">{{ error() }}</p>
+        }
+      </div>
+
+      @if (!isBotGame()) {
+        <div class="card actions">
+          <span class="label">Actions</span>
+          <div class="action-row">
+            <button type="button" (click)="hint()" [disabled]="!canHint()">Hint · {{ hintsLeft() }} left</button>
+            @if (canTakeBack()) {
+              <button type="button" (click)="takeBack()">Take back</button>
+            }
+            @if (canResign()) {
+              <button type="button" class="danger" [class.armed]="resignArmed()" (click)="resign()">
+                {{ resignArmed() ? 'Tap again to resign' : 'Resign' }}
+              </button>
+            }
+            <button type="button" class="primary" (click)="playAgain()">New game</button>
+          </div>
+          <p class="keys"><kbd>N</kbd> new <kbd>H</kbd> hint <kbd>U</kbd> take back <kbd>R</kbd> resign</p>
+        </div>
+      }
+
+      <div class="card">
+        <span class="label">Opponent</span>
+        <p>
+          @if (view()?.mode === 'HUMAN_VS_AI') {
+            You against the computer on {{ computerLevelName() }} level.
+            @if (view()?.aiEngine) {
+              <span class="engine">Last reply: {{ view()?.aiEngine }}</span>
+            }
+          } @else if (view()?.mode === 'BOT_VS_BOT') {
+            Bot 1 ({{ view()?.whiteBot }}) against Bot 2 ({{ view()?.blackBot }}).
+          } @else {
+            A second player on this board or another browser.
+          }
+        </p>
+        <p class="live" [class.on]="live()">{{ live() ? 'Live connection on' : 'Live connection off' }}</p>
+      </div>
+
+      <div class="card captured" aria-label="Captured pieces">
+        <span class="label">Captured</span>
+        <div class="tray">
+          <span class="tray-name">White took</span>
+          <span class="taken-row">
+            @for (c of capturedByWhite(); track $index) {
+              <span class="taken black-piece">{{ glyph(c) }}</span>
+            }
+            @if (capturedByWhite().length === 0) {
+              <span class="muted">none</span>
+            }
+          </span>
+        </div>
+        <div class="tray">
+          <span class="tray-name">Black took</span>
+          <span class="taken-row">
+            @for (c of capturedByBlack(); track $index) {
+              <span class="taken white-piece">{{ glyph(c) }}</span>
+            }
+            @if (capturedByBlack().length === 0) {
+              <span class="muted">none</span>
+            }
+          </span>
+        </div>
+        <p class="balance" [class.ahead]="material().lead !== 0">{{ materialText() }}</p>
+      </div>
+
+      <div class="card record" aria-label="Your record">
+        <span class="label">Your record</span>
+        <div class="record-grid">
+          <div><strong>{{ stats().wins }}</strong><span>Wins</span></div>
+          <div><strong>{{ stats().losses }}</strong><span>Losses</span></div>
+          <div><strong>{{ stats().draws }}</strong><span>Draws</span></div>
+          <div><strong>{{ winRate() }}%</strong><span>Win rate</span></div>
+        </div>
+        <p class="small muted">Streak {{ stats().streak }} · best {{ stats().bestStreak }} · against the computer</p>
+      </div>
+
+      <div class="card achievements" aria-label="Achievements">
+        <span class="label">Achievements {{ unlockedCount() }} / {{ achievementList().length }}</span>
+        <ul class="badges">
+          @for (a of achievementList(); track a.id) {
+            <li class="badge" [class.unlocked]="a.unlocked" [attr.title]="a.text">
+              <span class="badge-mark" aria-hidden="true">{{ a.unlocked ? '★' : '☆' }}</span>
+              <span class="badge-name">{{ a.title }}</span>
+            </li>
+          }
+        </ul>
+      </div>
+
+      <div class="card">
+        <span class="label">Invite a friend</span>
+        <div class="invite">
+          <code>{{ inviteUrl() }}</code>
+          <button type="button" (click)="copyInvite()">{{ copied() ? 'Copied' : 'Copy' }}</button>
+        </div>
+      </div>
+
+      <div class="card moves">
+        <span class="label">Moves</span>
+        @if (moveRows().length === 0) {
+          <p class="muted">No moves yet. White opens.</p>
+        } @else {
+          <ol>
+            @for (row of moveRows(); track row.number) {
+              <li>
+                <span class="num">{{ row.number }}.</span>
+                <span>{{ row.white }}</span>
+                <span>{{ row.black }}</span>
+              </li>
+            }
+          </ol>
+        }
+      </div>
+    </aside>
+  </section>
+</main>
+
+@if (promotion(); as promo) {
+  <div class="promo-backdrop" role="dialog" aria-label="Choose a promotion piece" (click)="cancelPromotion()">
+    <div class="promo-card" (click)="$event.stopPropagation()">
+      <span class="label">Promote pawn on {{ promo.to }}</span>
+      <div class="promo-choices">
+        @for (option of promo.options; track option.uci) {
+          <button type="button" class="promo-choice" (click)="choosePromotion(option.uci)">
+            {{ promotionNames[option.piece] }}
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+}
+
+@if (showEnd()) {
+  <div class="end-backdrop" role="dialog" aria-label="Game over">
+    <div class="end-card" [class.victory]="view()?.winner === 'WHITE' && view()?.mode === 'HUMAN_VS_AI'">
+      <span class="label">Game over</span>
+      <h2 class="end-title">{{ endTitle() }}</h2>
+      <p class="end-sub">{{ endSubtitle() }}</p>
+      @if (view()?.mode === 'HUMAN_VS_AI') {
+        <p class="end-record">Record {{ stats().wins }} won · {{ stats().losses }} lost · {{ stats().draws }} drawn</p>
+      }
+      <div class="end-actions">
+        <button type="button" class="primary" (click)="playAgain()">New game</button>
+        <button type="button" (click)="dismissEnd()">Close</button>
+      </div>
+    </div>
+  </div>
+}
+
+<div class="toasts" aria-live="polite">
+  @for (t of toasts(); track t.id) {
+    <div class="toast">
+      <span class="toast-title">{{ t.title }}</span>
+      <span class="toast-body">{{ t.body }}</span>
+    </div>
+  }
+</div>
